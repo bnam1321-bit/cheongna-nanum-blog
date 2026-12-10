@@ -9,9 +9,16 @@ export default function robots(): MetadataRoute.Robots {
                 allow: '/',
             },
             {
-                userAgent: ['GPTBot', 'ClaudeBot', 'Google-Extended'],
+                userAgent: [
+                    'GPTBot',
+                    'OAI-SearchBot',
+                    'ChatGPT-User',
+                    'ClaudeBot',
+                    'PerplexityBot',
+                    'Google-Extended',
+                ],
                 allow: '/',
-            }
+            },
         ],
         sitemap: `${SITE_URL}/sitemap.xml`,
     };

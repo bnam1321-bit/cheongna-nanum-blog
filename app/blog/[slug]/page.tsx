@@ -1,6 +1,7 @@
 import { getPostBySlug, getAllPosts } from '@/lib/blog';
 import { notFound } from 'next/navigation';
 import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
 import { Metadata } from 'next';
 import Link from 'next/link';
 import { CLINIC_NAME, SITE_URL } from '@/lib/constants';
@@ -28,34 +29,38 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
         };
     }
 
+    const encodedSlug = encodeURIComponent(post.slug);
+    const canonicalUrl = `${SITE_URL}/blog/${encodedSlug}`;
+
     return {
         title: `${post.title} | ${CLINIC_NAME}`,
         description: post.description,
         keywords: [
             ...post.tags,
             CLINIC_NAME,
+            '청라나눔내과의원',
             '인천서구내과',
             '청라신도시내과',
             '청라동내과',
             '인천 서구 내과',
             '인천서구건강검진',
             '인천서구위내시경',
-            '인천서구대장내시경'
+            '인천서구대장내시경',
         ],
         alternates: {
-            canonical: `${SITE_URL}/blog/${post.slug}`,
+            canonical: canonicalUrl,
         },
         openGraph: {
             title: post.title,
             description: post.description,
             type: 'article',
             publishedTime: post.date,
-            url: `${SITE_URL}/blog/${post.slug}`,
+            url: canonicalUrl,
             siteName: CLINIC_NAME,
             authors: [CLINIC_NAME],
             images: [
                 {
-                    url: post.coverImage || '/images/og-default.jpg',
+                    url: post.coverImage,
                     width: 1200,
                     height: 630,
                     alt: post.title,
@@ -73,18 +78,93 @@ export default async function BlogPostPage({ params }: Props) {
         notFound();
     }
 
-    // JSON-LD 구조화 데이터
+    const encodedSlug = encodeURIComponent(post.slug);
+    const postUrl = `${SITE_URL}/blog/${encodedSlug}`;
+    const imageUrl = post.coverImage.startsWith('http')
+        ? post.coverImage
+        : `${SITE_URL}${post.coverImage}`;
+
+    // JSON-LD 구조화 데이터 (BlogPosting + MedicalWebPage + BreadcrumbList + 자동 추출 FAQPage)
+    const graphItems: Record<string, unknown>[] = [
+        {
+            '@type': ['BlogPosting', 'MedicalWebPage'],
+            '@id': `${postUrl}#article`,
+            mainEntityOfPage: {
+                '@type': 'WebPage',
+                '@id': postUrl,
+            },
+            headline: post.title,
+            description: post.description,
+            image: imageUrl,
+            datePublished: post.date,
+            dateModified: post.date,
+            inLanguage: 'ko-KR',
+            keywords: (post.tags || []).join(', '),
+            author: {
+                '@type': 'MedicalClinic',
+                '@id': `${SITE_URL}/#clinic`,
+                name: '청라나눔내과의원',
+                url: SITE_URL,
+                telephone: '032-567-0750',
+                address: {
+                    '@type': 'PostalAddress',
+                    streetAddress: '인천광역시 서구 청라한내로 90 MK뷰 빌딩 5층',
+                    addressLocality: '서구',
+                    addressRegion: '인천광역시',
+                    postalCode: '22724',
+                    addressCountry: 'KR',
+                },
+            },
+            publisher: {
+                '@type': 'MedicalClinic',
+                '@id': `${SITE_URL}/#clinic`,
+                name: '청라나눔내과의원',
+                url: SITE_URL,
+            },
+        },
+        {
+            '@type': 'BreadcrumbList',
+            itemListElement: [
+                {
+                    '@type': 'ListItem',
+                    position: 1,
+                    name: '홈',
+                    item: SITE_URL,
+                },
+                {
+                    '@type': 'ListItem',
+                    position: 2,
+                    name: '건강정보',
+                    item: `${SITE_URL}/blog`,
+                },
+                {
+                    '@type': 'ListItem',
+                    position: 3,
+                    name: post.title,
+                    item: postUrl,
+                },
+            ],
+        },
+    ];
+
+    if (post.faqs && post.faqs.length > 0) {
+        graphItems.push({
+            '@type': 'FAQPage',
+            '@id': `${postUrl}#faq`,
+            mainEntity: post.faqs.map((faq) => ({
+                '@type': 'Question',
+                name: faq.question,
+                acceptedAnswer: {
+                    '@type': 'Answer',
+                    text: faq.answer,
+                },
+            })),
+        });
+    }
+
     const jsonLd = {
         '@context': 'https://schema.org',
-        '@type': 'BlogPosting',
-        headline: post.title,
-        description: post.description,
-        datePublished: post.date,
-        author: {
-            '@type': 'MedicalClinic',
-            name: '청라나눔내과',
-            url: 'https://cheongnanum.co.kr'
-        },
+        '@graph': graphItems,
     };
 
     return (
@@ -114,7 +194,7 @@ export default async function BlogPostPage({ params }: Props) {
                         <span className="px-4 py-2 bg-stone-700 text-white rounded-full text-sm font-bold shadow-md">
                             {post.tags?.[0] || '건강정보'}
                         </span>
-                        <time className="text-gray-500 text-sm flex items-center">
+                        <time dateTime={post.date} className="text-gray-500 text-sm flex items-center">
                             <svg className="w-4 h-4 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
                             </svg>
@@ -145,8 +225,11 @@ export default async function BlogPostPage({ params }: Props) {
                         prose-ul:my-6 prose-li:my-2
                         prose-code:bg-stone-50 prose-code:text-amber-800 prose-code:px-2 prose-code:py-1 prose-code:rounded
                         prose-blockquote:bg-stone-50 prose-blockquote:border-l-4 prose-blockquote:border-amber-600 prose-blockquote:py-2 prose-blockquote:px-6 prose-blockquote:rounded-r-lg prose-blockquote:not-italic prose-blockquote:text-stone-700 prose-blockquote:my-8
+                        prose-table:w-full prose-table:border-collapse prose-table:my-8
+                        prose-th:bg-stone-100 prose-th:border prose-th:border-stone-200 prose-th:px-4 prose-th:py-3 prose-th:text-left prose-th:font-bold prose-th:text-stone-900
+                        prose-td:border prose-td:border-stone-200 prose-td:px-4 prose-td:py-3 prose-td:text-stone-700
                     ">
-                        <ReactMarkdown>{post.content}</ReactMarkdown>
+                        <ReactMarkdown remarkPlugins={[remarkGfm]}>{post.content}</ReactMarkdown>
                     </div>
                 </div>
 
@@ -174,7 +257,7 @@ export default async function BlogPostPage({ params }: Props) {
                         </div>
                         <div>
                             <h3 className="text-xl font-bold text-gray-900 mb-1">청라나눔내과</h3>
-                            <p className="text-gray-600">전문의가 전하는 올바른 건강정보</p>
+                            <p className="text-gray-600">소화기 내과 전문의가 전하는 올바른 건강정보</p>
                         </div>
                     </div>
                     <p className="text-gray-700 leading-relaxed mb-6">

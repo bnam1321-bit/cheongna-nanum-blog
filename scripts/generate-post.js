@@ -134,7 +134,8 @@ coverImage: ""
 - **형식**: 자유롭게 구성하되 (질문 도입, 사례 도입, 통계 도입, 비교 도입) 중 랜덤으로 하나를 선택하여 시작하세요. 기계적인 H2 구조(원인, 증상, 치료 등)를 탈피하세요.
 - **어조**: 진료실에서 환자에게 설명하듯 1인칭 표현("제가 진료를 보면서...", "저희 의원에 오시는 분들 중...")을 자연스럽게 일부 사용하세요.
 - **메타 디스크립션**: 환자가 실제로 검색할 만한 검색어 기준으로 작성하고, 클리닉명(병원명)은 **절대 포함하지 마세요**.
-- **글 끝부분 마무리**: 글의 마지막에는 자연스럽게 [원장님 약력 1줄 + 진료 가능 항목]을 포함하여 신뢰도를 높이세요.
+- **글 끝부분 마무리**: 글의 마지막에는 반드시 **"청라나눔내과의원 대표원장 (소화기 내과 전문의)"** 표기와 주요 진료 항목(위·대장내시경, 건강검진, 만성질환 관리, 초음파 클리닉 등)만 간결하게 포함하세요. **가상의 의사 실명이나 출신 대학·병원 경력은 절대 지어내지 마세요.**
+- **마크다운 규칙**: 본문 내에 H1(`# `) 제목을 중복 작성하지 말고 `## `부터 시작하세요. 표를 작성할 때는 HTML `<br>` 태그를 사용하지 마세요.
 
 
 ---
@@ -177,15 +178,18 @@ coverImage: ""
         process.exit(1);
     }
 
-    // 3. 이미지 설정 (SEO 및 OG 태그용)
-    const stockImages = ['consultation.jpg', 'equipment.jpg', 'wellness.jpg', 'lab.jpg'];
-    const randomStock = stockImages[Math.floor(Math.random() * stockImages.length)];
-    const imagePath = `/images/stock/${randomStock}`;
+    // 3. 본문 후처리 및 이미지 설정 (SEO 및 OG 태그용)
+    content = content
+        .replace(/^```(?:markdown)?\r?\n/, '')
+        .replace(/\r?\n```\s*$/, '')
+        .replace(/(^---[\s\S]*?\r?\n---\r?\n+)^#\s+.+\r?\n+/m, '$1')
+        .replace(/<br\s*\/?>/gi, ' / ');
 
+    const imagePath = '/images/clinic-interior.jpg';
     console.log(`🖼️ SEO/OG용 커버 이미지 메타데이터 설정: ${imagePath}`);
 
     if (content.includes('coverImage:')) {
-        content = content.replace(/coverImage: ""/, `coverImage: "${imagePath}"`);
+        content = content.replace(/coverImage:\s*".*"/, `coverImage: "${imagePath}"`);
     }
 
     // 4. 파일 저장
